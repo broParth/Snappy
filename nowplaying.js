@@ -152,19 +152,77 @@ async function setCover(media) {
 
 // ---------- title / artist ----------
 
-// Long titles drift sideways. Needs the text box to actually have room, so it's skipped while
+// Long titles scroll sideways like a ticker: at one steady speed, until their last letter is in plain
+// view, then pause and scroll back. Needs the text box to actually have room, so it's skipped while
 // the cover is shown on its own (the box is collapsed then) and redone when the text slides out.
-function fitTitle() {
-  titleEl.classList.remove('overflowing');
-  if (titleEl.clientWidth < 20) return;
+// There are two readable widths, so two scroll distances:
+//  - normally the title fades out over the last 12% of its box (TITLE_FADE, the mask on
+//    .np-title.overflowing in styles.css). It scrolls there and back twice, then rests (a scroll that
+//    never stops redraws the window every frame, about 23% of a core);
+//  - while you hover, the play/skip buttons cover the right of the page and the text fades out
+//    HOVER_COVER_PX before the box's right edge, so far less of it is readable, and even middling
+//    titles need to scroll. That one keeps going until you move away.
+const TITLE_FADE = 0.12;
+const HOVER_COVER_PX = 134;     // keep in sync with the hover mask on #np in styles.css
+const MARQUEE_PX_PER_S = 28;    // the scroll speed, the same for every title and all the way along
+const MARQUEE_PAUSE_MS = 500;   // the rest at each end, whatever the title's length
+const MARQUEE_DELAY_MS = 300;   // before the first scroll starts
+const MARQUEE_END_PAD = 4;      // how far past the last letter it goes, so the letter clears the fade
 
-  const overflow = titleText.offsetWidth - titleEl.clientWidth;
-  if (overflow > 4) {
-    titleEl.style.setProperty('--shift', `${-(overflow + 8)}px`);
-    titleEl.style.setProperty('--marquee-duration', `${Math.max(5, overflow / 22 + 3)}s`);
-    titleEl.classList.add('overflowing');
-  }
+let titleShift = { normal: 0, hover: 0 }; // how far the current title scrolls (0: it fits)
+let titleScroll = null;                    // the running scroll animation
+
+// (Re)starts the title's scroll for the current width: the hover one while you're on the dock.
+function scrollTitle(hovered = dock.matches(':hover')) {
+  if (titleScroll) titleScroll.cancel();
+  titleScroll = null;
+
+  const shift = hovered ? titleShift.hover : titleShift.normal;
+  if (!shift) return;
+
+  const moveMs = (shift / MARQUEE_PX_PER_S) * 1000;
+  const totalMs = moveMs + MARQUEE_PAUSE_MS * 2;
+  const rest = MARQUEE_PAUSE_MS / totalMs; // the pause at each end, as a share of one pass
+  const at = (x) => `translateX(${x}px)`;
+
+  titleScroll = titleText.animate(
+    [
+      { transform: at(0), offset: 0 },
+      { transform: at(0), offset: rest },
+      { transform: at(-shift), offset: 1 - rest },
+      { transform: at(-shift), offset: 1 },
+    ],
+    {
+      duration: totalMs,
+      delay: MARQUEE_DELAY_MS,
+      iterations: hovered ? Infinity : 2,
+      direction: 'alternate', // there, then back
+      easing: 'linear',       // the same speed from start to finish
+    }
+  );
 }
+
+function fitTitle() {
+  titleShift = { normal: 0, hover: 0 };
+  titleEl.classList.remove('overflowing');
+  const box = titleEl.clientWidth;
+  if (box < 20) return scrollTitle(); // stops any scroll from the previous title
+
+  const text = titleText.offsetWidth;
+  const shift = Math.ceil(text - box * (1 - TITLE_FADE) + MARQUEE_END_PAD);
+  const hoverShift = Math.ceil(text - Math.max(0, box - HOVER_COVER_PX) + MARQUEE_END_PAD);
+
+  if (text > box - 2) {
+    titleShift.normal = shift;
+    titleEl.classList.add('overflowing'); // fades the end, so a cut-off title doesn't stop dead
+  }
+  if (hoverShift > MARQUEE_END_PAD + 2) titleShift.hover = hoverShift;
+  scrollTitle();
+}
+
+// Hovering switches to the hover scroll (from the start of the title), leaving switches back.
+dock.addEventListener('mouseenter', () => scrollTitle(true));
+dock.addEventListener('mouseleave', () => scrollTitle(false));
 
 // The music dock is always 250px wide, whatever the track: it doesn't resize from song to song.
 // Titles too long for it drift sideways instead (see fitTitle). It used to fit the text, but the
@@ -181,7 +239,10 @@ function setText(media) {
   artistEl.textContent = media.artist || media.album || '';
   artistEl.hidden = !artistEl.textContent;
   updateMediaWidth();
-  requestAnimationFrame(fitTitle);
+  // Directly, not on the next animation frame: reading the box's width already brings the layout up
+  // to date, and frames don't come while the window isn't being painted, which left the first long
+  // title after music started never scrolling.
+  fitTitle();
 }
 
 function swapText(media, animateOut) {
@@ -242,7 +303,7 @@ function endReveal({ layout = true } = {}) {
   if (!dock.classList.contains('reveal')) return;
 
   dock.classList.remove('reveal');
-  requestAnimationFrame(fitTitle);
+  fitTitle(); // directly, see setText()
   if (layout && activePage === 'media') layoutDock({ bounce: true });
 }
 

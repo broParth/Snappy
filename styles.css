@@ -311,21 +311,10 @@ body.tile-mode #dock { overflow-x: clip; } /* the page's hidden content mustn't 
   -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
 }
 
-/* Long titles drift sideways, pause, and drift back: once per track, then rest. It keeps looping
-   while you hover. (A never-ending animation redraws the window every frame, about 23% of a core.) */
+/* Long titles scroll at a steady speed, like a ticker. The scroll itself is run from scrollTitle() in
+   nowplaying.js, which works out each title's distance and the pauses at each end. */
 .np-title .t {
   display: inline-block;
-}
-
-.np-title.overflowing .t {
-  animation: marquee var(--marquee-duration, 8s) ease-in-out 1.2s 2 alternate;
-}
-
-#dock:hover .page.active .np-title.overflowing .t { animation-iteration-count: infinite; }
-
-@keyframes marquee {
-  0%, 15% { transform: translateX(0); }
-  85%, 100% { transform: translateX(var(--shift)); }
 }
 
 .np-artist {
