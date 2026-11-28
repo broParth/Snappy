@@ -149,7 +149,7 @@ body.tile-mode #dock { overflow-x: clip; } /* the page's hidden content mustn't 
 #page-media {
   left: var(--media-pad);
   --pad-right: 14px; /* extra room on the right, so the tab dots and the dock's edge aren't crowding the text */
-  width: var(--media-w, calc(250px - var(--media-pad) - 14px)); /* fits the text, up to 250px (set from JS) */
+  width: var(--media-w, calc(250px - var(--media-pad) - 14px)); /* always 250px in all (set from JS) */
   gap: 10px;
 }
 

@@ -15,10 +15,7 @@ const COVER_HEIGHT = 32;
 const MIN_ASPECT = 0.75;
 const MAX_ASPECT = 1.8;
 const FALLBACK_BACKGROUND = 'linear-gradient(105deg, hsl(240 6% 24%), hsl(240 6% 14%))';
-const MAX_MEDIA_WIDTH = 250 - 4 - 14; // the music dock is at most 250px (4px in on the left, 14px of room on the right)
-const MIN_MEDIA_WIDTH = 160 - 4 - 14;  // ...and never so narrow that the hover controls don't fit
-const COVER_TEXT_GAP = 10;
-const TEXT_END_GAP = 12;
+const MEDIA_WIDTH = 250 - 4 - 14; // the music dock is always 250px (4px in on the left, 14px of room on the right)
 const FALLBACK_ACCENT = '#d9d9de';
 const HIDE_DELAY = 2500; // players report "nothing" briefly between tracks
 const COVER_REVEAL_MS = 900;  // how long the cover shows on its own before the text slides out
@@ -169,14 +166,13 @@ function fitTitle() {
   }
 }
 
-// The music dock is as wide as its text needs, capped at 250px (and not narrower than the hover
-// controls need). The dock springs to the new width like any other change.
+// The music dock is always 250px wide, whatever the track: it doesn't resize from song to song.
+// Titles too long for it drift sideways instead (see fitTitle). It used to fit the text, but the
+// artist line was measured by its box (which is at least as wide as the dock already was), so every
+// skip with the dock's own buttons made it about 24px wider until it hit the cap.
+// Still called when the track or cover changes, so the dock refits (e.g. after the cover-only reveal).
 function updateMediaWidth() {
-  const coverW = parseFloat(dock.style.getPropertyValue('--cover-w')) || COVER_HEIGHT;
-  const textW = Math.max(titleText.offsetWidth, artistEl.hidden ? 0 : artistEl.scrollWidth);
-  const width = Math.min(MAX_MEDIA_WIDTH, Math.max(MIN_MEDIA_WIDTH, Math.ceil(coverW + COVER_TEXT_GAP + textW + TEXT_END_GAP)));
-
-  dock.style.setProperty('--media-w', `${width}px`);
+  dock.style.setProperty('--media-w', `${MEDIA_WIDTH}px`);
   if (activePage === 'media') layoutDock();
 }
 
